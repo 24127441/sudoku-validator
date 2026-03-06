@@ -1,11 +1,12 @@
-#pragma once
 #include "sudoku.h"
 
-void initGrid(char **grid)
+char **grid = NULL;
+
+void initGrid(char ***grid1)
 {
-  grid = (char**)malloc(sizeof(char*) * 9);
+  *grid1 = (char**)malloc(sizeof(char*) * 9);
   for(int i=0; i<9; i++)
-    grid[i] = (char*)malloc(sizeof(char) * 9);
+    (*grid1)[i] = (char*)malloc(sizeof(char) * 9);
   return;
 }
 
