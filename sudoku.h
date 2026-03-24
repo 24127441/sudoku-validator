@@ -1,18 +1,20 @@
 #pragma once
+
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 extern char **grid;
 
-void *checkColumn(void *);
-void *checkRow(void *);
-void *checkSubgrid(void *);
-void initGrid(char ***);
-void freeGrid(char **);
+void  initGrid(char ***grid_ptr);
+void  freeGrid(char **grid_ptr);
+
+void *checkColumn (void *pos);
+void *checkRow    (void *pos);
+void *checkSubgrid(void *pos);
 
 typedef struct
 {
-  char row;
-  char col;
+    int row;
+    int col;
 } Position;
-

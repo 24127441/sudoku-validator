@@ -1,102 +1,84 @@
 #include "sudoku.h"
 #include <pthread.h>
 
-char **flag = NULL;
+#define JOIN_AND_CHECK(thread, label, idx)                      \
+  do {                                                          \
+    void *_ret;                                                 \
+    pthread_join((thread), &_ret);                              \
+    char _ok = *(char *)_ret;                                   \
+    free(_ret);                                                 \
+    if (!_ok)                                                   \
+    {                                                           \
+      fprintf(stderr, "  Invalid " label " %d\n", (idx) + 1);   \
+      valid = 0;                                                \
+    }                                                           \
+  } while (0)
+
 
 int main()
 {
   initGrid(&grid);
-  flag = (char**)malloc(sizeof(char*) * 9);
-  for(int i=0; i<9; i++)
-    flag[i] = NULL;
 
   int num;
-  for(int i=0; i<9; i++)
-    for(int j=0; j<9; j++)
+  for (int i = 0; i < 9; i++)
+    for (int j = 0; j < 9; j++)
     {
-      scanf("%d", &num);
-      if(num >= 1 && num <= 9)
-        grid[i][j] = num;
+      if (scanf("%d", &num) != 1)
+      {
+        fprintf(stderr, "Error: expected 81 integers.\n");
+        freeGrid(grid);
+        return EXIT_FAILURE;
+      }
+      grid[i][j] = (num >= 1 && num <= 9) ? (char)num : 0;
     }
 
-  for(int i=0; i<9; i++)
+  printf("Input grid:\n");
+  for (int i = 0; i < 9; i++)
   {
-    for(int j=0; j<9; j++)
-      printf("%c ", grid[i][j]+'0');
-    printf("\n");
+    for (int j = 0; j < 9; j++)
+      printf("%d%c", (int)grid[i][j], j == 8 ? '\n' : ' ');
   }
+  putchar('\n');
 
-  pthread_t cthread[9];
-  pthread_t rthread[9];
-  pthread_t gthread[9];
+  pthread_t cthread[9], rthread[9], gthread[9];
 
-  Position pos[9];
-  void *ret;
+  Position cpos[9], rpos[9], gpos[9];
 
-  // check for columns
-  for(int i=0; i<9; i++)
+  int valid = 1;
+
+  for (int i = 0; i < 9; i++)
   {
-    pos[i].col = i;
-    pthread_create(&cthread[i], NULL, checkColumn, &pos[i]);
+    cpos[i].col = i;
+    cpos[i].row = 0;
+    pthread_create(&cthread[i], NULL, checkColumn, &cpos[i]);
   }
+  for (int i = 0; i < 9; i++)
+    JOIN_AND_CHECK(cthread[i], "column", i);
 
-  for(int i=0; i<9; i++)
+  for (int i = 0; i < 9; i++)
   {
-    pthread_join(cthread[i], &ret);
-    flag[i] = ((char*)ret);
-    if(*(flag[i]) == 0)
-      printf("error at column %d\n", i+1);
-    free(ret);
+    rpos[i].row = i;
+    rpos[i].col = 0;
+    pthread_create(&rthread[i], NULL, checkRow, &rpos[i]);
   }
+  for (int i = 0; i < 9; i++)
+    JOIN_AND_CHECK(rthread[i], "row", i);
 
-  // check for rows
-  for(int i=0; i<9; i++)
-  {
-    pos[i].row = i;
-    pthread_create(&rthread[i], NULL, checkRow, &pos[i]);
-  }
+  int idx = 0;
+  for (int r = 0; r < 9; r += 3)
+    for (int c = 0; c < 9; c += 3)
+    {
+      gpos[idx].row = r;
+      gpos[idx].col = c;
+      pthread_create(&gthread[idx], NULL, checkSubgrid, &gpos[idx]);
+      idx++;
+    }
+  for (int i = 0; i < 9; i++)
+    JOIN_AND_CHECK(gthread[i], "subgrid", i);
 
-  for(int i=0; i<9; i++)
-  {
-    pthread_join(rthread[i], &ret);
-    flag[i] = ((char*)ret);
-    if(*(flag[i]) == 0)
-      printf("error at row %d\n", i+1);
-    free(ret);
-  }
+  printf("\nResult: the sudoku solution is %s.\n",
+      valid ? "VALID" : "INVALID");
 
-
-  // check for subgrid
-  pos[0].row = 0, pos[0].col = 0;
-  pthread_create(&gthread[0], NULL, checkSubgrid, &pos[0]);
-  pos[1].row = 0, pos[1].col = 3;
-  pthread_create(&gthread[1], NULL, checkSubgrid, &pos[1]);
-  pos[2].row = 0, pos[2].col = 6;
-  pthread_create(&gthread[2], NULL, checkSubgrid, &pos[2]);
-  pos[3].row = 3, pos[3].col = 0;
-  pthread_create(&gthread[3], NULL, checkSubgrid, &pos[3]);
-  pos[4].row = 3, pos[4].col = 3;
-  pthread_create(&gthread[4], NULL, checkSubgrid, &pos[4]);
-  pos[5].row = 3, pos[5].col = 6;
-  pthread_create(&gthread[5], NULL, checkSubgrid, &pos[5]);
-  pos[6].row = 6, pos[6].col = 0;
-  pthread_create(&gthread[6], NULL, checkSubgrid, &pos[6]);
-  pos[7].row = 6, pos[7].col = 3;
-  pthread_create(&gthread[7], NULL, checkSubgrid, &pos[7]);
-  pos[8].row = 6, pos[8].col = 6;
-  pthread_create(&gthread[8], NULL, checkSubgrid, &pos[8]);
-
-  for(int i=0; i<9; i++)
-  {
-    pthread_join(gthread[i], &ret);
-    flag[i] = ((char*)ret);
-    if(*(flag[i]) == 0)
-      printf("error at subgrid %d\n", i+1);
-    free(ret);
-  }
-
-  free(flag);
   freeGrid(grid);
-
-  return 0;
+  return valid ? EXIT_SUCCESS : EXIT_FAILURE;
 }
